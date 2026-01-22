@@ -1,0 +1,114 @@
+{
+  "image": "demo_output/simple_test.png",
+  "num_text_regions": 3,
+  "text_layers": [
+    {
+      "text": "Hello World",
+      "bbox": [
+        [
+          31,
+          29
+        ],
+        [
+          311,
+          31
+        ],
+        [
+          311,
+          86
+        ],
+        [
+          30,
+          83
+        ]
+      ],
+      "font_name": "Gothic A1",
+      "font_size": 48,
+      "color": [
+        255,
+        255,
+        255
+      ],
+      "confidence_ocr": 0.9984315633773804,
+      "confidence_font": 0.776138186454773,
+      "center": [
+        170.75,
+        57.25
+      ],
+      "width": 281,
+      "height": 57
+    },
+    {
+      "text": "Font Recognition Test",
+      "bbox": [
+        [
+          34,
+          143
+        ],
+        [
+          421,
+          143
+        ],
+        [
+          421,
+          184
+        ],
+        [
+          34,
+          184
+        ]
+      ],
+      "font_name": "Inter Tight",
+      "font_size": 32,
+      "color": [
+        255,
+        255,
+        255
+      ],
+      "confidence_ocr": 0.997077226638794,
+      "confidence_font": 0.49286583065986633,
+      "center": [
+        227.5,
+        163.5
+      ],
+      "width": 387,
+      "height": 41
+    },
+    {
+      "text": "This is a simple example",
+      "bbox": [
+        [
+          29,
+          251
+        ],
+        [
+          368,
+          254
+        ],
+        [
+          368,
+          289
+        ],
+        [
+          29,
+          285
+        ]
+      ],
+      "font_name": "Schibsted Grotesk",
+      "font_size": 28,
+      "color": [
+        255,
+        255,
+        255
+      ],
+      "confidence_ocr": 0.9998000264167786,
+      "confidence_font": 0.3193686306476593,
+      "center": [
+        198.5,
+        269.75
+      ],
+      "width": 339,
+      "height": 38
+    }
+  ]
+}

@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Font Recognition - OCR + Font Classifier</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            padding: 30px;
+            margin-bottom: 20px;
+        }
+
+        .upload-section {
+            text-align: center;
+        }
+
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 8px;
+            padding: 40px;
+            margin: 20px 0;
+            background: #f8f9ff;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .upload-area:hover {
+            background: #f0f2ff;
+            border-color: #764ba2;
+        }
+
+        .upload-area.dragover {
+            background: #e8ebff;
+            border-color: #5a67d8;
+        }
+
+        .upload-icon {
+            font-size: 3em;
+            margin-bottom: 10px;
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 6px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: transform 0.2s;
+            margin: 10px 5px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .lang-selector {
+            margin: 20px 0;
+        }
+
+        .lang-selector label {
+            margin-right: 15px;
+            font-weight: 500;
+        }
+
+        .lang-selector select {
+            padding: 8px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 1em;
+            cursor: pointer;
+        }
+
+        .preview-image {
+            max-width: 100%;
+            max-height: 300px;
+            margin: 20px 0;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .results {
+            display: none;
+        }
+
+        .results-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .results-summary {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: #f8f9ff;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #667eea;
+            display: block;
+        }
+
+        .stat-label {
+            color: #666;
+            margin-top: 5px;
+        }
+
+        .annotated-image {
+            max-width: 100%;
+            border-radius: 8px;
+            margin: 20px 0;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        .text-layer {
+            background: white;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+            transition: all 0.3s;
+        }
+
+        .text-layer:hover {
+            border-color: #667eea;
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.2);
+        }
+
+        .layer-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+        }
+
+        .layer-index {
+            background: #667eea;
+            color: white;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+
+        .layer-text {
+            font-size: 1.2em;
+            font-weight: 500;
+            flex: 1;
+        }
+
+        .layer-details {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .detail-item {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .detail-label {
+            font-size: 0.85em;
+            color: #666;
+            margin-bottom: 3px;
+        }
+
+        .detail-value {
+            font-weight: 500;
+            color: #333;
+        }
+
+        .font-name {
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        .confidence-bar {
+            width: 100%;
+            height: 6px;
+            background: #e0e0e0;
+            border-radius: 3px;
+            overflow: hidden;
+            margin-top: 5px;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.5s;
+        }
+
+        .color-preview {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+            border: 1px solid #ddd;
+            display: inline-block;
+            vertical-align: middle;
+            margin-left: 5px;
+        }
+
+        .error {
+            background: #fee;
+            color: #c33;
+            padding: 15px;
+            border-radius: 8px;
+            border: 2px solid #fcc;
+            display: none;
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.8em;
+            }
+
+            .card {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔤 Font Recognition</h1>
+            <p>OCR + Font Classifier - Upload an image to identify fonts</p>
+        </div>
+
+        <div class="card upload-section">
+            <div class="upload-area" id="uploadArea">
+                <div class="upload-icon">📤</div>
+                <h3>Click or drag image here</h3>
+                <p>Supports: PNG, JPG, JPEG, BMP, TIFF, WEBP (Max 16MB)</p>
+                <input type="file" id="fileInput" class="file-input" accept="image/*">
+            </div>
+
+            <img id="previewImage" class="preview-image" alt="Preview">
+
+            <div class="lang-selector">
+                <label for="langSelect">OCR Language:</label>
+                <select id="langSelect">
+                    <option value="en">English</option>
+                    <option value="ch">Chinese (中文)</option>
+                    <option value="japan">Japanese (日本語)</option>
+                    <option value="korean">Korean (한국어)</option>
+                </select>
+            </div>
+
+            <button class="btn" id="uploadBtn" disabled>🚀 Recognize Fonts</button>
+            <button class="btn" id="resetBtn" style="display:none">🔄 Upload Another</button>
+
+            <div class="error" id="errorMsg"></div>
+
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p>Processing image... This may take a few seconds</p>
+            </div>
+        </div>
+
+        <div class="card results" id="results">
+            <div class="results-header">
+                <h2>📊 Recognition Results</h2>
+                <p id="resultFilename"></p>
+            </div>
+
+            <div class="results-summary">
+                <div class="stat-card">
+                    <span class="stat-value" id="statRegions">0</span>
+                    <span class="stat-label">Text Regions</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-value" id="statFonts">0</span>
+                    <span class="stat-label">Unique Fonts</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-value" id="statAvgConf">0%</span>
+                    <span class="stat-label">Avg Confidence</span>
+                </div>
+            </div>
+
+            <h3>🎨 Annotated Image</h3>
+            <img id="annotatedImage" class="annotated-image" alt="Annotated result">
+
+            <h3>📝 Text Layers</h3>
+            <div id="textLayers"></div>
+        </div>
+    </div>
+
+    <script>
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const previewImage = document.getElementById('previewImage');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const loading = document.getElementById('loading');
+        const results = document.getElementById('results');
+        const errorMsg = document.getElementById('errorMsg');
+        const langSelect = document.getElementById('langSelect');
+
+        let selectedFile = null;
+
+        // Click to upload
+        uploadArea.addEventListener('click', () => fileInput.click());
+
+        // Drag and drop
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFileSelect(files[0]);
+            }
+        });
+
+        // File input change
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFileSelect(e.target.files[0]);
+            }
+        });
+
+        function handleFileSelect(file) {
+            selectedFile = file;
+
+            // Validate file type
+            const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/bmp', 'image/tiff', 'image/webp'];
+            if (!validTypes.includes(file.type)) {
+                showError('Invalid file type. Please upload an image.');
+                return;
+            }
+
+            // Validate file size (16MB)
+            if (file.size > 16 * 1024 * 1024) {
+                showError('File too large. Maximum size is 16MB.');
+                return;
+            }
+
+            // Preview image
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                previewImage.src = e.target.result;
+                previewImage.style.display = 'block';
+                uploadBtn.disabled = false;
+                hideError();
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Upload and recognize
+        uploadBtn.addEventListener('click', async () => {
+            if (!selectedFile) return;
+
+            // Prepare form data
+            const formData = new FormData();
+            formData.append('image', selectedFile);
+            formData.append('lang', langSelect.value);
+
+            // Show loading
+            loading.style.display = 'block';
+            results.style.display = 'none';
+            uploadBtn.disabled = true;
+            hideError();
+
+            try {
+                const response = await fetch('/api/recognize', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'Recognition failed');
+                }
+
+                displayResults(data);
+                resetBtn.style.display = 'inline-block';
+
+            } catch (error) {
+                showError(error.message);
+                uploadBtn.disabled = false;
+            } finally {
+                loading.style.display = 'none';
+            }
+        });
+
+        // Reset
+        resetBtn.addEventListener('click', () => {
+            selectedFile = null;
+            fileInput.value = '';
+            previewImage.style.display = 'none';
+            uploadBtn.disabled = true;
+            resetBtn.style.display = 'none';
+            results.style.display = 'none';
+            hideError();
+        });
+
+        function displayResults(data) {
+            // Update summary stats
+            document.getElementById('resultFilename').textContent = data.image;
+            document.getElementById('statRegions').textContent = data.num_text_regions;
+
+            const uniqueFonts = new Set(data.text_layers.map(l => l.font_name));
+            document.getElementById('statFonts').textContent = uniqueFonts.size;
+
+            const avgConf = data.text_layers.reduce((sum, l) => sum + l.confidence_font, 0) / data.text_layers.length;
+            document.getElementById('statAvgConf').textContent = (avgConf * 100).toFixed(1) + '%';
+
+            // Display annotated image
+            const annotatedImage = document.getElementById('annotatedImage');
+            annotatedImage.src = `/api/result/${data.annotated_image}`;
+
+            // Display text layers
+            const textLayersContainer = document.getElementById('textLayers');
+            textLayersContainer.textContent = ''; // Clear previous content
+
+            data.text_layers.forEach((layer, index) => {
+                const layerDiv = document.createElement('div');
+                layerDiv.className = 'text-layer';
+
+                // Create layer header
+                const layerHeader = document.createElement('div');
+                layerHeader.className = 'layer-header';
+
+                const headerInner = document.createElement('div');
+                headerInner.style.cssText = 'display: flex; align-items: center; flex: 1;';
+
+                const indexSpan = document.createElement('span');
+                indexSpan.className = 'layer-index';
+                indexSpan.textContent = index + 1;
+
+                const textSpan = document.createElement('span');
+                textSpan.className = 'layer-text';
+                textSpan.textContent = `"${layer.text}"`;
+
+                headerInner.appendChild(indexSpan);
+                headerInner.appendChild(textSpan);
+                layerHeader.appendChild(headerInner);
+
+                // Create layer details
+                const layerDetails = document.createElement('div');
+                layerDetails.className = 'layer-details';
+
+                // Font name
+                layerDetails.appendChild(createDetailItem('Font Family', layer.font_name, 'font-name'));
+
+                // Font size
+                layerDetails.appendChild(createDetailItem('Font Size', `${layer.font_size}pt`));
+
+                // Color with preview
+                const colorRGB = `rgb(${layer.color.join(',')})`;
+                const colorHex = rgbToHex(layer.color[0], layer.color[1], layer.color[2]);
+                const colorItem = createDetailItem('Color', colorHex);
+                const colorPreview = document.createElement('span');
+                colorPreview.className = 'color-preview';
+                colorPreview.style.backgroundColor = colorRGB;
+                colorItem.querySelector('.detail-value').appendChild(colorPreview);
+                layerDetails.appendChild(colorItem);
+
+                // Font confidence with bar
+                const fontConfItem = createDetailItem('Font Confidence', `${(layer.confidence_font * 100).toFixed(1)}%`);
+                const confBar = document.createElement('div');
+                confBar.className = 'confidence-bar';
+                const confFill = document.createElement('div');
+                confFill.className = 'confidence-fill';
+                confFill.style.width = `${layer.confidence_font * 100}%`;
+                confBar.appendChild(confFill);
+                fontConfItem.appendChild(confBar);
+                layerDetails.appendChild(fontConfItem);
+
+                // OCR confidence
+                layerDetails.appendChild(createDetailItem('OCR Confidence', `${(layer.confidence_ocr * 100).toFixed(1)}%`));
+
+                // Position
+                layerDetails.appendChild(createDetailItem('Position', `(${Math.round(layer.center[0])}, ${Math.round(layer.center[1])})`));
+
+                layerDiv.appendChild(layerHeader);
+                layerDiv.appendChild(layerDetails);
+                textLayersContainer.appendChild(layerDiv);
+            });
+
+            results.style.display = 'block';
+        }
+
+        function createDetailItem(label, value, valueClass = '') {
+            const item = document.createElement('div');
+            item.className = 'detail-item';
+
+            const labelSpan = document.createElement('span');
+            labelSpan.className = 'detail-label';
+            labelSpan.textContent = label;
+
+            const valueSpan = document.createElement('span');
+            valueSpan.className = 'detail-value' + (valueClass ? ' ' + valueClass : '');
+            valueSpan.textContent = value;
+
+            item.appendChild(labelSpan);
+            item.appendChild(valueSpan);
+
+            return item;
+        }
+
+        function rgbToHex(r, g, b) {
+            return "#" + [r, g, b].map(x => {
+                const hex = x.toString(16);
+                return hex.length === 1 ? "0" + hex : hex;
+            }).join('');
+        }
+
+        function showError(message) {
+            errorMsg.textContent = message;
+            errorMsg.style.display = 'block';
+        }
+
+        function hideError() {
+            errorMsg.style.display = 'none';
+        }
+    </script>
+</body>
+</html>
