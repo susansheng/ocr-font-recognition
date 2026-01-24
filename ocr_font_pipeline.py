@@ -88,9 +88,12 @@ class OCRFontPipeline:
         # 保存配置
         self.lang = lang
 
-        # 初始化 OCR
+        # 初始化 OCR (使用更精确的检测参数)
         print("   📝 Loading PaddleOCR...")
-        self.ocr = PaddleOCR(lang=lang)
+        self.ocr = PaddleOCR(
+            lang=lang,
+            text_det_unclip_ratio=1.0,   # ⭐ 关键: 减小扩边比例 (默认2.0)
+        )
 
         # 初始化字体识别器
         print("   🔤 Loading Font Recognizer...")
@@ -181,32 +184,100 @@ class OCRFontPipeline:
 
     def _run_ocr(self, image_np):
         """运行 OCR"""
+        # 使用 PaddleOCR 的 predict 方法
         results = self.ocr.predict(image_np)
 
         formatted_results = []
 
-        # PaddleOCR 3.x 返回一个列表，第一个元素是字典
+        # PaddleOCR predict 返回列表，第一个元素是字典
         if results and len(results) > 0:
             result_dict = results[0] if isinstance(results, list) else results
 
             if isinstance(result_dict, dict):
+                # 优先使用 dt_polys（检测框），这是最准确的文本边界
                 dt_polys = result_dict.get('dt_polys', [])
+                rec_polys = result_dict.get('rec_polys', [])
                 rec_texts = result_dict.get('rec_texts', [])
                 rec_scores = result_dict.get('rec_scores', [])
 
-                for bbox, text, score in zip(dt_polys, rec_texts, rec_scores):
-                    # bbox 是 numpy array，需要转换为列表
+                # 使用 dt_polys 作为边界框
+                polys = dt_polys if len(dt_polys) > 0 else rec_polys
+
+                print(f"DEBUG: 使用 {'dt_polys' if len(dt_polys) > 0 else 'rec_polys'}, 数量: {len(polys)}")
+
+                for bbox, text, score in zip(polys, rec_texts, rec_scores):
+                    # bbox 是 numpy array，转换为列表
                     bbox_list = bbox.tolist() if hasattr(bbox, 'tolist') else bbox
 
                     # 确保 bbox 是 [[x1,y1], [x2,y2], [x3,y3], [x4,y4]] 格式
-                    if len(bbox_list) == 4 and len(bbox_list[0]) == 2:
+                    if len(bbox_list) >= 4 and len(bbox_list[0]) == 2:
+                        # 只取前4个点
                         formatted_results.append({
-                            'bbox': bbox_list,
+                            'bbox': bbox_list[:4],
                             'text': text,
                             'confidence': float(score)
                         })
 
         return formatted_results
+
+    def _refine_bbox(self, image_np, bbox):
+        """
+        优化边界框,使其更贴合实际文字
+        通过颜色分析收缩OCR返回的过大边界框
+        """
+        # 获取边界框区域
+        xs = [int(p[0]) for p in bbox]
+        ys = [int(p[1]) for p in bbox]
+        x1, y1 = max(0, min(xs)), max(0, min(ys))
+        x2, y2 = min(image_np.shape[1], max(xs)), min(image_np.shape[0], max(ys))
+
+        if x2 <= x1 or y2 <= y1:
+            return bbox  # 无效边界框,返回原值
+
+        # 裁剪区域
+        crop = image_np[y1:y2, x1:x2]
+
+        # 转灰度
+        if len(crop.shape) == 3:
+            gray = np.mean(crop, axis=2)
+        else:
+            gray = crop
+
+        # 二值化
+        threshold = 200
+        binary = gray < threshold
+
+        # 找到文字的实际边界
+        rows = np.any(binary, axis=1)
+        cols = np.any(binary, axis=0)
+
+        if not rows.any() or not cols.any():
+            return bbox  # 检测失败,返回原值
+
+        # 找到非零区域
+        row_indices = np.where(rows)[0]
+        col_indices = np.where(cols)[0]
+
+        # 计算收缩后的边界 (相对于原图)
+        new_y1 = y1 + row_indices[0]
+        new_y2 = y1 + row_indices[-1]
+        new_x1 = x1 + col_indices[0]
+        new_x2 = x1 + col_indices[-1]
+
+        # 添加小padding (2-3像素) 确保不会切到文字
+        padding = 3
+        new_y1 = max(0, new_y1 - padding)
+        new_y2 = min(image_np.shape[0], new_y2 + padding)
+        new_x1 = max(0, new_x1 - padding)
+        new_x2 = min(image_np.shape[1], new_x2 + padding)
+
+        # 返回优化后的四点坐标 (保持原来的格式)
+        return [
+            [float(new_x1), float(new_y1)],
+            [float(new_x2), float(new_y1)],
+            [float(new_x2), float(new_y2)],
+            [float(new_x1), float(new_y2)]
+        ]
 
     def _crop_text_region(self, image, bbox):
         """裁剪文本区域"""
@@ -268,25 +339,39 @@ class OCRFontPipeline:
         viz_image = image.copy()
         draw = ImageDraw.Draw(viz_image)
 
+        # 加载字体
+        try:
+            font = ImageFont.truetype('/System/Library/Fonts/Helvetica.ttc', 14)
+        except:
+            font = ImageFont.load_default()
+
         # 绘制每个文本区域
         for idx, layer in enumerate(text_layers, 1):
-            # 绘制边界框
-            bbox_points = [(p[0], p[1]) for p in layer.bbox]
-            draw.polygon(bbox_points, outline='red', width=3)
+            # 绘制边界框（使用线段连接4个顶点，更可靠）
+            bbox_points = [(int(p[0]), int(p[1])) for p in layer.bbox]
+
+            # 绘制四条边
+            for i in range(4):
+                start = bbox_points[i]
+                end = bbox_points[(i + 1) % 4]
+                draw.line([start, end], fill='red', width=3)
 
             # 绘制标签
             label = f"{idx}. {layer.font_name} ({layer.font_size}pt)"
-            label_pos = (layer.bbox[0][0], layer.bbox[0][1] - 20)
 
-            # 标签背景
-            try:
-                font = ImageFont.truetype('/System/Library/Fonts/Helvetica.ttc', 16)
-            except:
-                font = ImageFont.load_default()
+            # 计算标签位置（在边界框上方）
+            min_y = min(p[1] for p in layer.bbox)
+            label_x = int(layer.bbox[0][0])
+            label_y = int(max(0, min_y - 22))  # 确保不超出图像上边界
 
-            bbox_label = draw.textbbox(label_pos, label, font=font)
+            # 获取标签边界框
+            bbox_label = draw.textbbox((label_x, label_y), label, font=font)
+
+            # 绘制标签背景
             draw.rectangle(bbox_label, fill='red')
-            draw.text(label_pos, label, fill='white', font=font)
+
+            # 绘制标签文本
+            draw.text((label_x, label_y), label, fill='white', font=font)
 
         # 保存
         output_path = Path(image_path).parent / f"{Path(image_path).stem}_annotated.png"

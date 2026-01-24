@@ -168,3 +168,22 @@ cython_debug/
 
 # MacOS
 .DS_Store
+
+# Project specific - temporary files
+flask.log
+flask_new.log
+flask_restart.log
+nohup.out
+*_annotated.png
+crop_region.png
+binary_thresh_*.png
+debug_*.png
+offset_measurement.png
+ocr_accuracy_*.png
+size_verification.png
+bbox_comparison.png
+unclip_*.png
+poc_output/
+demo_output/
+uploads/
+results/

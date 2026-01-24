@@ -6,7 +6,62 @@ A lightweight classifier that, given an image with text, identifies the [Google 
 
 This repository contains scripts to reproduce training dataset generation and model training, as well as our latest checkpoint that classifies ~3,000 Google fonts.
 
+## ✨ New: OCR + Font Recognition Web App
+
+We've added a complete OCR + Font Recognition pipeline with a web interface:
+
+- **Automatic Text Detection**: Uses PaddleOCR to detect all text regions in images
+- **Font Recognition**: Identifies Google Fonts for each detected text region (~3,473 fonts)
+- **Visual Annotation**: Generates annotated images with bounding boxes and font labels
+- **REST API**: Easy-to-use HTTP endpoints for integration
+- **Web UI**: Upload images and view results instantly
+
+### Quick Start
+
+```bash
+# Install dependencies
+pip install -r requirements.txt
+
+# Run the web app
+python3 app.py
+
+# Open browser
+open http://localhost:5000
+```
+
+### API Usage
+
+```bash
+# Upload image
+curl -X POST -F "image=@test.png" http://localhost:5000/api/recognize
+
+# Response
+{
+  "success": true,
+  "result_image": "result_annotated.png",
+  "result_json": "result.json",
+  "text_regions": 5
+}
+```
+
+### Features
+
+- 📝 **OCR Detection**: Powered by PaddleOCR v5
+- 🔤 **Font Recognition**: Storia AI ONNX model
+- 🎨 **Visual Output**: Bounding boxes with font labels
+- 📊 **JSON Export**: Structured data for all text regions
+- ⚡ **Fast**: Optimized for performance
+
+### OCR Configuration
+
+The pipeline uses optimized PaddleOCR parameters for better bounding box accuracy:
+
+```python
+text_det_unclip_ratio=1.0  # Tighter bounding boxes (default: 2.0)
+```
+
 ## 🚀 Try our demo
+
 For a convenient GUI where you can upload your image and get instant predictions and direct links to the relevant Google font, head over to [Storia Lab](https://lab.storia.ai?feature=detect_font). The "Detect font" feature is free for an unlimited number of calls.
 
 ![storia-gui](assets/storia-gui.png)

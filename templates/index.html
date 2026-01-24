@@ -189,10 +189,22 @@
         }
 
         .annotated-image {
-            max-width: 100%;
+            /* 不缩放图片，保持原始尺寸，确保坐标准确 */
+            width: auto;
+            height: auto;
+            max-width: none;
             border-radius: 8px;
             margin: 20px 0;
             box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+            /* 添加滚动条，如果图片太大 */
+            display: block;
+        }
+
+        /* 为图片添加容器，支持横向滚动 */
+        .image-container {
+            overflow-x: auto;
+            max-width: 100%;
+            margin: 20px 0;
         }
 
         .text-layer {
@@ -369,7 +381,9 @@
             </div>
 
             <h3>🎨 Annotated Image</h3>
-            <img id="annotatedImage" class="annotated-image" alt="Annotated result">
+            <div class="image-container">
+                <img id="annotatedImage" class="annotated-image" alt="Annotated result">
+            </div>
 
             <h3>📝 Text Layers</h3>
             <div id="textLayers"></div>
